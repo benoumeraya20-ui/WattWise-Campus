@@ -10,6 +10,8 @@ AI-powered energy monitoring and optimization platform for university buildings.
 - Downloadable 24-hour forecast and anomaly reports
 - Anomaly detection using Isolation Forest
 - Evidence-based recommendations driven by occupancy patterns, off-hours load, and detected anomalies
+- Configurable energy cost estimates by building and occupancy state using a user-entered DZD/kWh tariff
+- Downloadable estimated cost report with explicit billing limitations
 
 ## Technology Stack
 - Python
@@ -36,7 +38,8 @@ V2 development takes place on the `development-v2` branch. The `main` branch rem
 - Initial automated tests under `tests/`.
 - Dataset quality diagnostics for duplicate building/timestamp readings, hourly gaps, building count, and time coverage.
 - Modular forecasting pipeline with chronological train/test evaluation and regression metrics.
-- Exportable forecast and anomaly CSV reports.
+- Exportable forecast, anomaly, and estimated energy cost CSV reports.
+- Configurable cost analysis based on a user-provided tariff; estimates are not official invoices.
 - Dynamic energy recommendations with transparent evidence and priority levels.
 
 ### Local setup
