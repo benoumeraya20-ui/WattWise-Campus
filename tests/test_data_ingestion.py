@@ -53,3 +53,13 @@ def test_reject_invalid_dataset():
 
     with pytest.raises(ValueError, match="Missing required columns"):
         load_energy_file("campus.csv", content)
+
+
+
+def test_reject_missing_building_name():
+    data = sample_data()
+    data.loc[0, "building"] = None
+    content = data.to_csv(index=False).encode("utf-8")
+
+    with pytest.raises(ValueError, match="building column contains missing"):
+        load_energy_file("campus.csv", content)
