@@ -16,7 +16,7 @@ def sample_data(hours=24 * 14):
     rows = []
     for building, base in [("Library", 20), ("Laboratories", 30)]:
         for timestamp in timestamps:
-            occupied = int(timestamp.dayofweek < 5 and 8 <= timestamp.hour < 18)
+            occupied = int(timestamp.day_of_week < 5 and 8 <= timestamp.hour < 18)
             consumption = base + occupied * 12 + 3 * np.sin(timestamp.hour * np.pi / 12)
             rows.append([timestamp, building, occupied, consumption])
     return pd.DataFrame(rows, columns=["timestamp", "building", "occupied", "consumption"])
