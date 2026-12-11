@@ -191,7 +191,7 @@ def generate_data():
     rows = []
     for building, base in buildings.items():
         for date in dates:
-            occupied = int(date.dayofweek < 5 and 8 <= date.hour < 18)
+            occupied = int(date.day_of_week < 5 and 8 <= date.hour < 18)
             consumption = base + occupied * base * 0.8
             consumption += 4 * np.sin(date.hour * np.pi / 12)
             consumption += rng.normal(0, 2)
@@ -358,7 +358,7 @@ with tab1:
 
     days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     heat = (
-        data.assign(hour=data.timestamp.dt.hour, dow=data.timestamp.dt.dayofweek)
+        data.assign(hour=data.timestamp.dt.hour, dow=data.timestamp.dt.day_of_week)
         .pivot_table(index="dow", columns="hour", values="consumption", aggfunc="mean")
     )
     heat.index = [days[i] for i in heat.index]
@@ -456,7 +456,7 @@ with tab3:
     section("Anomaly Detection", "Isolation Forest on consumption, hour, weekday and building")
     ad = data.copy()
     ad["hour"] = ad.timestamp.dt.hour
-    ad["day"] = ad.timestamp.dt.dayofweek
+    ad["day"] = ad.timestamp.dt.day_of_week
     ad["building_code"] = ad.building.map({b: i for i, b in enumerate(sorted(df.building.unique()))})
     det = IsolationForest(contamination=sensitivity / 100, random_state=42)
     ad["result"] = det.fit_predict(ad[["consumption", "hour", "day", "building_code"]])
