@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from sklearn.ensemble import IsolationForest
 
 from src.data.ingestion import load_energy_file
+from src.analytics.recommendations import generate_recommendations
 from src.data.quality import analyze_data_quality
 from src.models.forecasting import build_future_features, evaluate_forecaster, train_forecaster
 
@@ -473,18 +474,14 @@ with tab3:
     st.download_button("Download anomaly report (CSV)", data=table.to_csv(index=False).encode("utf-8"), file_name="wattwise_anomaly_report.csv", mime="text/csv", use_container_width=True)
 
 with tab4:
-    section("Smart Energy Recommendations", "Prioritised from the current selection")
-    recs = [
-        ("plug", "Check equipment operating during unoccupied hours", f"Off-hours load reaches {ratio:.0f}% of the occupied-hours load.", "High", "#DC2626", "#FDECEC"),
-        ("alert", "Investigate unusually high night consumption", f"{len(anomalies)} unusual events detected in the selected period.", "High", "#DC2626", "#FDECEC"),
-        ("clock", "Schedule shutdown of non-essential equipment", "Automate lights, HVAC and lab equipment outside 08:00 to 18:00.", "Medium", "#D97706", "#FEF3DC"),
-        ("building", "Compare energy profiles between campus buildings", "Use the hourly profile and heatmap to spot outlier buildings.", "Medium", "#2563EB", "#EAF1FF"),
-        ("meter", "Collect real meter readings to improve AI predictions", "Real data are required to validate forecasts before deployment.", "Next step", "#059669", "#E6F7F0"),
-    ]
-    for ico, title, text, tag, c, bg in recs:
+    section("Smart Energy Recommendations", "Evidence-based actions from the current data selection")
+    recs = generate_recommendations(data, anomaly_count=len(anomalies))
+    for recommendation in recs:
         st.markdown(
-            f'<div class="rec" style="--c:{c};--bg:{bg}"><div class="chip">{icon(ico, 21)}</div>'
-            f'<div><b>{title}</b><p>{text}</p></div><span class="tag">{tag}</span></div>',
+            f'<div class="rec" style="--c:{recommendation["color"]};--bg:{recommendation["background"]}">'
+            f'<div class="chip">{icon(recommendation["icon"], 21)}</div>'
+            f'<div><b>{recommendation["title"]}</b><p>{recommendation["evidence"]}</p></div>'
+            f'<span class="tag">{recommendation["priority"]}</span></div>',
             unsafe_allow_html=True,
         )
 
