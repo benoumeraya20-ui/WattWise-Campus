@@ -66,3 +66,8 @@ The dashboard accepts CSV and Excel (`.xlsx`, `.xls`) files with these required 
 | `consumption` | Numeric energy reading in kWh; non-negative |
 
 Extra columns are ignored. Invalid dates, missing required values, negative readings, and invalid occupancy values are rejected with a validation message. Uploaded data are processed in memory and are not written to a database.
+
+
+## Technical documentation
+
+See [V2 architecture, data flow, model evaluation, and limitations](docs/ARCHITECTURE.md).
