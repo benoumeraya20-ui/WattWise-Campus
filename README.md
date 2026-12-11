@@ -32,6 +32,7 @@ V2 development takes place on the `development-v2` branch. The `main` branch rem
 - Modular Python source package under `src/`.
 - Energy dataset validation for the current schema: `timestamp`, `building`, `occupied`, and `consumption`.
 - Initial automated tests under `tests/`.
+- Dataset quality diagnostics for duplicate building/timestamp readings, hourly gaps, building count, and time coverage.
 
 ### Local setup
 
