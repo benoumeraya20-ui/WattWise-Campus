@@ -426,6 +426,20 @@ with tab2:
         )
         st.plotly_chart(style_fig(validation_fig, "Forecast validation", height=360), use_container_width=True)
 
+        importance = pd.DataFrame({
+            "Feature": feature_columns,
+            "Importance": model.feature_importances_,
+        }).sort_values("Importance", ascending=True)
+        importance_fig = px.bar(
+            importance,
+            x="Importance",
+            y="Feature",
+            orientation="h",
+            title="Random Forest feature importance",
+        )
+        st.plotly_chart(style_fig(importance_fig, "Model explainability", height=320), use_container_width=True)
+        st.caption("Feature importance describes how the fitted model uses input variables; it does not establish causal relationships.")
+
         m1, m2, m3 = st.columns(3)
         m1.metric("Forecast total (24 h)", f"{fc.predicted.sum():,.0f} kWh")
         m2.metric("Forecast peak", f"{fc.predicted.max():.1f} kWh")
