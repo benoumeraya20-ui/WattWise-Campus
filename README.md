@@ -47,3 +47,16 @@ streamlit run app.py
 On Windows PowerShell, activate the environment with `.venv\\Scripts\\Activate.ps1`.
 
 The current dashboard remains the V1 interface while V2 foundations are introduced incrementally. All demonstration data must continue to be identified as synthetic until validated real measurements are available.
+
+### Uploading campus energy data
+
+The dashboard accepts CSV and Excel (`.xlsx`, `.xls`) files with these required columns:
+
+| Column | Expected values |
+|---|---|
+| `timestamp` | Date/time readable by pandas, for example `2026-09-01 08:00:00` |
+| `building` | Non-empty building name |
+| `occupied` | `0` or `1` |
+| `consumption` | Numeric energy reading in kWh; non-negative |
+
+Extra columns are ignored. Invalid dates, missing required values, negative readings, and invalid occupancy values are rejected with a validation message. Uploaded data are processed in memory and are not written to a database.
