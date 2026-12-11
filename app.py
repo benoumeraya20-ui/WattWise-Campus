@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from sklearn.ensemble import IsolationForest, RandomForestRegressor
 
 from src.data.ingestion import load_energy_file
+from src.data.quality import analyze_data_quality
 
 
 def make_favicon():
@@ -285,6 +286,24 @@ if isinstance(period, (tuple, list)) and len(period) == 2:
 if data.empty:
     st.error("No data for this selection.")
     st.stop()
+
+quality_report = analyze_data_quality(data)
+with st.expander("Dataset quality checks", expanded=False):
+    q1, q2, q3, q4 = st.columns(4)
+    q1.metric("Readings", f"{quality_report['readings']:,}")
+    q2.metric("Buildings", quality_report["buildings"])
+    q3.metric("Duplicate readings", quality_report["duplicate_readings"])
+    q4.metric("Hourly gaps", quality_report["hourly_gaps"])
+    st.caption(
+        f"Coverage: {quality_report['start']:%d %b %Y %H:%M} to "
+        f"{quality_report['end']:%d %b %Y %H:%M} · "
+        f"{quality_report['hours_covered']:,} hours in the overall time span."
+    )
+    if quality_report["duplicate_readings"]:
+        st.warning("Duplicate timestamp/building records were found. Review them before interpreting model results.")
+    if quality_report["hourly_gaps"]:
+        st.warning("Time gaps longer than one hour were found. Forecast quality may be affected.")
+
 
 st.markdown(
     f"""
