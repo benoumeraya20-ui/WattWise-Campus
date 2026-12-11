@@ -393,7 +393,7 @@ with tab2:
             "hour", "day_of_week", "day_of_year", "month",
             "is_weekend", "occupied", "building_code",
         ]
-        fc["predicted"] = model.predict(fc[feature_columns]).clip(min=0)
+        fc["predicted"] = np.maximum(model.predict(fc[feature_columns]), 0)
         hist = df[(df.building.isin(names)) & (df.timestamp > last - pd.Timedelta(hours=48))]
 
         st.markdown("#### Model validation")
