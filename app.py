@@ -423,6 +423,7 @@ with tab2:
             annotation_font=dict(color="#1E3A8A", size=12),
         )
         st.plotly_chart(style_fig(fig2, "Last 48 h and next 24 h forecast", height=440), use_container_width=True)
+        st.download_button("Download 24-hour forecast (CSV)", data=fc[["timestamp", "building", "predicted"]].to_csv(index=False).encode("utf-8"), file_name="wattwise_24h_forecast.csv", mime="text/csv", use_container_width=True)
         st.markdown(
             '<div class="notice">Forecast is demonstrative and has not been validated against real campus measurements. '
             'Holdout metrics describe the currently loaded dataset and do not establish real-world campus accuracy.</div>',
@@ -469,6 +470,7 @@ with tab3:
             ),
         },
     )
+    st.download_button("Download anomaly report (CSV)", data=table.to_csv(index=False).encode("utf-8"), file_name="wattwise_anomaly_report.csv", mime="text/csv", use_container_width=True)
 
 with tab4:
     section("Smart Energy Recommendations", "Prioritised from the current selection")
