@@ -6,6 +6,8 @@ import streamlit as st
 from PIL import Image, ImageDraw
 from sklearn.ensemble import IsolationForest, RandomForestRegressor
 
+from src.data.ingestion import load_energy_file
+
 
 def make_favicon():
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -18,6 +20,13 @@ def make_favicon():
 st.set_page_config(page_title="WattWise Campus", page_icon=make_favicon(), layout="wide")
 
 PALETTE = {"Administration": "#2563EB", "Laboratories": "#F59E0B", "Library": "#10B981"}
+
+
+def building_color(name):
+    colors = list(PALETTE.values()) + px.colors.qualitative.Plotly
+    return PALETTE.get(name, colors[sum(ord(char) for char in str(name)) % len(colors)])
+
+
 INK, MUTED, LINE = "#0F172A", "#64748B", "#E2E8F0"
 
 ICONS = {
@@ -214,7 +223,7 @@ def train_model(df):
     return m, codes, feats
 
 
-df = generate_data()
+demo_df = generate_data()
 
 with st.sidebar:
     st.markdown(
@@ -222,6 +231,24 @@ with st.sidebar:
         f"<div><b>WattWise</b><span>Campus Energy AI</span></div></div>",
         unsafe_allow_html=True,
     )
+    uploaded_file = st.file_uploader(
+        "Upload energy data",
+        type=["csv", "xlsx", "xls"],
+        help="Required columns: timestamp, building, occupied, consumption.",
+    )
+    if uploaded_file is not None:
+        try:
+            df = load_energy_file(uploaded_file.name, uploaded_file.getvalue())
+            source_label = "Uploaded dataset"
+            st.success(f"Loaded {len(df):,} validated readings.")
+        except (ValueError, TypeError) as exc:
+            df = demo_df.copy()
+            source_label = "Synthetic demo"
+            st.error(f"Upload rejected: {exc}")
+    else:
+        df = demo_df.copy()
+        source_label = "Synthetic demo"
+
     building = st.selectbox("Building", ["All"] + sorted(df.building.unique()))
     d_min, d_max = df.timestamp.dt.date.min(), df.timestamp.dt.date.max()
     period = st.date_input("Period", (d_min, d_max), min_value=d_min, max_value=d_max)
@@ -231,16 +258,21 @@ with st.sidebar:
     )
     st.write("")
     st.download_button(
-        "Download demo dataset",
-        data=df.to_csv(index=False).encode("utf-8"),
+        "Download synthetic demo dataset",
+        data=demo_df.to_csv(index=False).encode("utf-8"),
         file_name="wattwise_synthetic_data.csv",
         mime="text/csv",
         use_container_width=True,
     )
     st.write("")
+    if source_label == "Uploaded dataset":
+        sidebar_note = "Uploaded data are validated and processed in memory. They are not saved to a database."
+        sidebar_title = "Uploaded data"
+    else:
+        sidebar_note = "All displayed energy data are synthetic, not real university measurements."
+        sidebar_title = "Demo mode"
     st.markdown(
-        '<div class="sb-note"><b style="color:#E2E8F0">Demo mode</b><br>'
-        "All displayed energy data are synthetic, not real university measurements.</div>",
+        f'<div class="sb-note"><b style="color:#E2E8F0">{sidebar_title}</b><br>{sidebar_note}</div>',
         unsafe_allow_html=True,
     )
 
@@ -257,13 +289,16 @@ if data.empty:
 st.markdown(
     """
 <div class="hero">
-  <span class="pill"><span class="dot"></span>Academic Prototype V1 &nbsp;·&nbsp; Synthetic data</span>
+  <span class="pill"><span class="dot"></span>Academic Prototype V2 &nbsp;·&nbsp; {source_label}</span>
   <h1>WattWise Campus</h1>
   <p>AI-powered energy monitoring and optimization: track consumption, forecast demand and detect abnormal usage across university buildings.</p>
 </div>
 """,
     unsafe_allow_html=True,
 )
+
+if source_label == "Uploaded dataset" and len(df) < 168:
+    st.warning("This dataset contains fewer than 7 days of hourly readings. Forecasts may be unstable and should be treated as exploratory.")
 
 total = data.consumption.sum()
 average = data.consumption.mean()
@@ -357,8 +392,8 @@ with tab2:
     fig2 = go.Figure()
     for n in names:
         h, f = hist[hist.building == n], fc[fc.building == n]
-        fig2.add_trace(go.Scatter(x=h.timestamp, y=h.consumption, name=f"{n} · actual", line=dict(color=PALETTE[n], width=2.2), legendgroup=n))
-        fig2.add_trace(go.Scatter(x=f.timestamp, y=f.predicted, name=f"{n} · forecast", line=dict(color=PALETTE[n], width=2.8, dash="dot"), legendgroup=n))
+        fig2.add_trace(go.Scatter(x=h.timestamp, y=h.consumption, name=f"{n} · actual", line=dict(color=building_color(n), width=2.2), legendgroup=n))
+        fig2.add_trace(go.Scatter(x=f.timestamp, y=f.predicted, name=f"{n} · forecast", line=dict(color=building_color(n), width=2.8, dash="dot"), legendgroup=n))
     fig2.add_vrect(
         x0=future_idx[0], x1=future_idx[-1], fillcolor="#DBEAFE", opacity=0.4, line_width=0,
         annotation_text="Next 24 h", annotation_position="top left",
@@ -389,7 +424,7 @@ with tab3:
     fig3 = go.Figure()
     for n in ad.building.unique():
         s = ad[ad.building == n]
-        fig3.add_trace(go.Scatter(x=s.timestamp, y=s.consumption, name=n, mode="lines", line=dict(color=PALETTE[n], width=1)))
+        fig3.add_trace(go.Scatter(x=s.timestamp, y=s.consumption, name=n, mode="lines", line=dict(color=building_color(n), width=1)))
     fig3.add_trace(go.Scatter(
         x=anomalies.timestamp, y=anomalies.consumption, name="Anomaly", mode="markers",
         marker=dict(color="#DC2626", size=8, symbol="circle-open", line=dict(width=2, color="#DC2626")),
@@ -426,6 +461,6 @@ with tab4:
         )
 
 st.markdown(
-    '<div class="foot">WattWise Campus &nbsp;|&nbsp; Academic Prototype V1 &nbsp;|&nbsp; Université de Saïda — Proposed Pilot</div>',
+    '<div class="foot">WattWise Campus &nbsp;|&nbsp; Academic Prototype V2 &nbsp;|&nbsp; Université de Saïda — Proposed Pilot</div>',
     unsafe_allow_html=True,
 )
