@@ -19,5 +19,7 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Compile Python modules
+        run: python -m compileall -q app.py src tests
       - name: Run tests
         run: python -m pytest -q
