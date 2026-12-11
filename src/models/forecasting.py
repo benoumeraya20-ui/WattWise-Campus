@@ -32,7 +32,7 @@ def prepare_forecasting_features(data: pd.DataFrame) -> tuple[pd.DataFrame, dict
     building_codes = {name: index for index, name in enumerate(buildings)}
     frame["building_code"] = frame["building"].astype(str).map(building_codes)
     frame["hour"] = frame["timestamp"].dt.hour
-    frame["day_of_week"] = frame["timestamp"].dt.dayofweek
+    frame["day_of_week"] = frame["timestamp"].dt.day_of_week
     frame["day_of_year"] = frame["timestamp"].dt.day_of_year
     frame["month"] = frame["timestamp"].dt.month
     frame["is_weekend"] = (frame["day_of_week"] >= 5).astype(int)
@@ -108,7 +108,7 @@ def build_future_features(
 
     frame = pd.DataFrame({"timestamp": timestamps})
     frame["hour"] = frame["timestamp"].dt.hour
-    frame["day_of_week"] = frame["timestamp"].dt.dayofweek
+    frame["day_of_week"] = frame["timestamp"].dt.day_of_week
     frame["day_of_year"] = frame["timestamp"].dt.day_of_year
     frame["month"] = frame["timestamp"].dt.month
     frame["is_weekend"] = (frame["day_of_week"] >= 5).astype(int)
