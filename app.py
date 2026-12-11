@@ -407,6 +407,25 @@ with tab2:
             f"{evaluation['cutoff']:%d %b %Y %H:%M}."
         )
 
+        validation_frame = pd.DataFrame({
+            "Actual": evaluation["actual"],
+            "Predicted": evaluation["predicted"],
+        })
+        validation_fig = px.scatter(
+            validation_frame,
+            x="Actual",
+            y="Predicted",
+            opacity=0.65,
+            title="Actual vs predicted energy consumption (holdout)",
+        )
+        lower = float(min(validation_frame["Actual"].min(), validation_frame["Predicted"].min()))
+        upper = float(max(validation_frame["Actual"].max(), validation_frame["Predicted"].max()))
+        validation_fig.add_shape(
+            type="line", x0=lower, y0=lower, x1=upper, y1=upper,
+            line=dict(dash="dash", color="#64748B", width=2),
+        )
+        st.plotly_chart(style_fig(validation_fig, "Forecast validation", height=360), use_container_width=True)
+
         m1, m2, m3 = st.columns(3)
         m1.metric("Forecast total (24 h)", f"{fc.predicted.sum():,.0f} kWh")
         m2.metric("Forecast peak", f"{fc.predicted.max():.1f} kWh")
