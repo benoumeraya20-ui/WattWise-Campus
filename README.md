@@ -22,3 +22,28 @@ No real energy measurements from the University of Saïda are currently used.
 
 ## Future Work
 Validation with authorized real campus energy data.
+
+## Development V2
+
+V2 development takes place on the `development-v2` branch. The `main` branch remains the stable V1 baseline.
+
+### Current foundation
+
+- Modular Python source package under `src/`.
+- Energy dataset validation for the current schema: `timestamp`, `building`, `occupied`, and `consumption`.
+- Initial automated tests under `tests/`.
+
+### Local setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+pytest
+streamlit run app.py
+```
+
+On Windows PowerShell, activate the environment with `.venv\\Scripts\\Activate.ps1`.
+
+The current dashboard remains the V1 interface while V2 foundations are introduced incrementally. All demonstration data must continue to be identified as synthetic until validated real measurements are available.
