@@ -43,3 +43,11 @@ def test_invalid_occupancy_is_rejected():
 
     with pytest.raises(ValueError, match="only 0 or 1"):
         validate_energy_data(data)
+
+
+def test_non_finite_consumption_is_rejected():
+    data = valid_data()
+    data.loc[0, "consumption"] = float("inf")
+
+    with pytest.raises(ValueError, match="non-finite"):
+        validate_energy_data(data)
