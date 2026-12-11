@@ -8,6 +8,7 @@ from sklearn.ensemble import IsolationForest
 
 from src.data.ingestion import load_energy_file
 from src.analytics.recommendations import generate_recommendations
+from src.analytics.energy_cost import estimate_energy_cost
 from src.data.quality import analyze_data_quality
 from src.models.forecasting import build_future_features, evaluate_forecaster, train_forecaster
 
@@ -242,6 +243,7 @@ with st.sidebar:
     building = st.selectbox("Building", ["All"] + sorted(df.building.unique()))
     d_min, d_max = df.timestamp.dt.date.min(), df.timestamp.dt.date.max()
     period = st.date_input("Period", (d_min, d_max), min_value=d_min, max_value=d_max)
+    tariff = st.number_input("Electricity tariff (DZD/kWh)", min_value=0.0, value=5.0, step=0.5, help="Enter the tariff applicable to your institution. This is an estimate, not an official bill.")
     sensitivity = st.slider(
         "Anomaly sensitivity", 0.5, 5.0, 1.5, 0.5, format="%.1f%%",
         help="Expected share of unusual hourly readings.",
@@ -328,7 +330,7 @@ kpi(k4, "Off-hours load", f"{ratio:.0f}", "%", "unoccupied vs occupied hours", "
 
 st.write("")
 
-tab1, tab2, tab3, tab4 = st.tabs(["Consumption", "AI Forecast", "Anomalies", "Recommendations"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Consumption", "AI Forecast", "Anomalies", "Recommendations", "Cost Analysis"])
 
 with tab1:
     section("Energy Consumption Analysis", "Daily totals, hourly habits and building share")
@@ -517,6 +519,32 @@ with tab4:
             f'<span class="tag">{recommendation["priority"]}</span></div>',
             unsafe_allow_html=True,
         )
+
+with tab5:
+    section("Estimated Energy Cost", "Transparent cost estimation using the tariff entered in the sidebar")
+    cost_data = estimate_energy_cost(data, tariff)
+    total_cost = float(cost_data["estimated_cost_dzd"].sum())
+    off_hours_cost = float(cost_data.loc[cost_data["occupied"] == 0, "estimated_cost_dzd"].sum())
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Estimated total cost", f"{total_cost:,.2f} DZD")
+    c2.metric("Off-hours estimated cost", f"{off_hours_cost:,.2f} DZD")
+    c3.metric("Tariff used", f"{tariff:,.2f} DZD/kWh")
+    cost_by_building = cost_data.groupby("building", as_index=False).estimated_cost_dzd.sum().sort_values("estimated_cost_dzd", ascending=False)
+    cost_fig = px.bar(cost_by_building, x="building", y="estimated_cost_dzd", color="building", color_discrete_map=PALETTE)
+    st.plotly_chart(style_fig(cost_fig, "Estimated cost by building", "DZD", 360), use_container_width=True)
+    st.dataframe(cost_by_building, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download estimated cost report (CSV)",
+        data=cost_data.to_csv(index=False).encode("utf-8"),
+        file_name="wattwise_estimated_energy_cost.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+    st.markdown(
+        '<div class="notice">Cost values are estimates calculated as consumption × the user-entered tariff. '
+        'They are not official invoices and exclude taxes, fixed charges, peak/off-peak pricing, and other billing adjustments.</div>',
+        unsafe_allow_html=True,
+    )
 
 st.markdown(
     '<div class="foot">WattWise Campus &nbsp;|&nbsp; Academic Prototype V2 &nbsp;|&nbsp; Université de Saïda — Proposed Pilot</div>',
