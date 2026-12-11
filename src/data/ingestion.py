@@ -26,8 +26,10 @@ def load_energy_file(file_name: str, file_content: bytes) -> pd.DataFrame:
             except UnicodeDecodeError:
                 buffer.seek(0)
                 data = pd.read_csv(buffer, encoding="latin-1")
-        else:
+        elif extension == ".xlsx":
             data = pd.read_excel(buffer, engine="openpyxl")
+        else:
+            data = pd.read_excel(buffer, engine="xlrd")
     except Exception as exc:
         raise ValueError(f"Could not read the uploaded file: {exc}") from exc
 
