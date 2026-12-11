@@ -13,6 +13,9 @@ def validate_energy_data(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"Missing required columns: {', '.join(missing)}")
 
     result = data.loc[:, list(REQUIRED_ENERGY_COLUMNS)].copy()
+    if result["building"].isna().any():
+        raise ValueError("The building column contains missing or empty values.")
+
     result["timestamp"] = pd.to_datetime(result["timestamp"], errors="coerce")
     result["building"] = result["building"].astype(str).str.strip()
     result["consumption"] = pd.to_numeric(result["consumption"], errors="coerce")
