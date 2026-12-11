@@ -287,7 +287,7 @@ if data.empty:
     st.stop()
 
 st.markdown(
-    """
+    f"""
 <div class="hero">
   <span class="pill"><span class="dot"></span>Academic Prototype V2 &nbsp;·&nbsp; {source_label}</span>
   <h1>WattWise Campus</h1>
