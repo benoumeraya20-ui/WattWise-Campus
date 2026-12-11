@@ -40,7 +40,7 @@ The current prototype expects hourly readings for meaningful hourly-gap diagnost
 
 The forecasting evaluation uses a time-ordered holdout: earlier timestamps train the evaluation model and later timestamps form the test set. Random shuffling is intentionally avoided to reduce temporal leakage. MAE and RMSE are expressed in kWh; R² is a goodness-of-fit statistic and may be negative on weak forecasts.
 
-The final demonstration forecast is fitted on the full currently loaded dataset. Its validation metrics are not a guarantee of future performance.
+The final demonstration forecast is fitted on the full currently loaded dataset. The dashboard also displays Random Forest feature importance as a model diagnostic, not as causal evidence. Its validation metrics are not a guarantee of future performance.
 
 ## Important limitations
 
