@@ -5,7 +5,9 @@ AI-powered energy monitoring and optimization platform for university buildings.
 
 ## Features
 - Energy consumption dashboard
-- 24-hour energy forecasting using Random Forest
+- 24-hour energy forecasting using Random Forest with calendar feature engineering
+- Chronological holdout evaluation with MAE, RMSE, and R² metrics
+- Downloadable 24-hour forecast and anomaly reports
 - Anomaly detection using Isolation Forest
 - Smart energy-saving recommendations
 
@@ -33,6 +35,8 @@ V2 development takes place on the `development-v2` branch. The `main` branch rem
 - Energy dataset validation for the current schema: `timestamp`, `building`, `occupied`, and `consumption`.
 - Initial automated tests under `tests/`.
 - Dataset quality diagnostics for duplicate building/timestamp readings, hourly gaps, building count, and time coverage.
+- Modular forecasting pipeline with chronological train/test evaluation and regression metrics.
+- Exportable forecast and anomaly CSV reports.
 
 ### Local setup
 
