@@ -4,10 +4,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from PIL import Image, ImageDraw
-from sklearn.ensemble import IsolationForest, RandomForestRegressor
+from sklearn.ensemble import IsolationForest
 
 from src.data.ingestion import load_energy_file
 from src.data.quality import analyze_data_quality
+from src.models.forecasting import build_future_features, evaluate_forecaster, train_forecaster
 
 
 def make_favicon():
@@ -211,19 +212,6 @@ def generate_data():
     return data
 
 
-@st.cache_resource
-def train_model(df):
-    t = df.copy()
-    t["hour"] = t.timestamp.dt.hour
-    t["day"] = t.timestamp.dt.dayofweek
-    codes = {b: i for i, b in enumerate(sorted(t.building.unique()))}
-    t["building_code"] = t.building.map(codes)
-    feats = ["hour", "day", "building_code", "occupied"]
-    m = RandomForestRegressor(n_estimators=100, random_state=42, n_jobs=-1)
-    m.fit(t[feats], t["consumption"])
-    return m, codes, feats
-
-
 demo_df = generate_data()
 
 with st.sidebar:
@@ -385,44 +373,63 @@ with tab1:
     st.plotly_chart(f_heat, use_container_width=True)
 
 with tab2:
-    section("AI Consumption Forecast", "Random Forest model, next 24 hours")
-    model, codes, feats = train_model(df)
-    last = df.timestamp.max()
-    future_idx = pd.date_range(last + pd.Timedelta(hours=1), periods=24, freq="h")
-    names = data.building.unique()
+    section("AI Consumption Forecast", "Random Forest model with chronological validation")
+    try:
+        evaluation = evaluate_forecaster(df)
+        model, codes = train_forecaster(df)
+        last = df.timestamp.max()
+        future_idx = pd.date_range(last + pd.Timedelta(hours=1), periods=24, freq="h")
+        names = data.building.unique()
 
-    fc = pd.DataFrame(
-        [
-            [t, n, t.hour, t.dayofweek, codes[n], int(t.dayofweek < 5 and 8 <= t.hour < 18)]
-            for n in names
-            for t in future_idx
-        ],
-        columns=["timestamp", "building", "hour", "day", "building_code", "occupied"],
-    )
-    fc["predicted"] = model.predict(fc[feats])
-    hist = df[(df.building.isin(names)) & (df.timestamp > last - pd.Timedelta(hours=48))]
+        future_frames = []
+        for name in names:
+            features = build_future_features(future_idx, name, codes)
+            features["timestamp"] = future_idx
+            features["building"] = name
+            future_frames.append(features)
+        fc = pd.concat(future_frames, ignore_index=True)
+        feature_columns = [
+            "hour", "day_of_week", "day_of_year", "month",
+            "is_weekend", "occupied", "building_code",
+        ]
+        fc["predicted"] = model.predict(fc[feature_columns]).clip(min=0)
+        hist = df[(df.building.isin(names)) & (df.timestamp > last - pd.Timedelta(hours=48))]
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Forecast total (24 h)", f"{fc.predicted.sum():,.0f} kWh")
-    m2.metric("Forecast peak", f"{fc.predicted.max():.1f} kWh")
-    m3.metric("Peak hour", f"{fc.loc[fc.predicted.idxmax(), 'timestamp']:%a %H:%M}")
-    st.write("")
+        st.markdown("#### Model validation")
+        e1, e2, e3 = st.columns(3)
+        e1.metric("MAE", f"{evaluation['mae']:.2f} kWh")
+        e2.metric("RMSE", f"{evaluation['rmse']:.2f} kWh")
+        e3.metric("R²", f"{evaluation['r2']:.3f}")
+        st.caption(
+            f"Chronological holdout · {evaluation['train_rows']:,} training rows · "
+            f"{evaluation['test_rows']:,} test rows · test period starts "
+            f"{evaluation['cutoff']:%d %b %Y %H:%M}."
+        )
 
-    fig2 = go.Figure()
-    for n in names:
-        h, f = hist[hist.building == n], fc[fc.building == n]
-        fig2.add_trace(go.Scatter(x=h.timestamp, y=h.consumption, name=f"{n} · actual", line=dict(color=building_color(n), width=2.2), legendgroup=n))
-        fig2.add_trace(go.Scatter(x=f.timestamp, y=f.predicted, name=f"{n} · forecast", line=dict(color=building_color(n), width=2.8, dash="dot"), legendgroup=n))
-    fig2.add_vrect(
-        x0=future_idx[0], x1=future_idx[-1], fillcolor="#DBEAFE", opacity=0.4, line_width=0,
-        annotation_text="Next 24 h", annotation_position="top left",
-        annotation_font=dict(color="#1E3A8A", size=12),
-    )
-    st.plotly_chart(style_fig(fig2, "Last 48 h and next 24 h forecast", height=440), use_container_width=True)
-    st.markdown(
-        '<div class="notice">Forecast is demonstrative and has not been validated against real campus measurements.</div>',
-        unsafe_allow_html=True,
-    )
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Forecast total (24 h)", f"{fc.predicted.sum():,.0f} kWh")
+        m2.metric("Forecast peak", f"{fc.predicted.max():.1f} kWh")
+        m3.metric("Peak hour", f"{fc.loc[fc.predicted.idxmax(), 'timestamp']:%a %H:%M}")
+        st.write("")
+
+        fig2 = go.Figure()
+        for n in names:
+            h, f = hist[hist.building == n], fc[fc.building == n]
+            fig2.add_trace(go.Scatter(x=h.timestamp, y=h.consumption, name=f"{n} · actual", line=dict(color=building_color(n), width=2.2), legendgroup=n))
+            fig2.add_trace(go.Scatter(x=f.timestamp, y=f.predicted, name=f"{n} · forecast", line=dict(color=building_color(n), width=2.8, dash="dot"), legendgroup=n))
+        fig2.add_vrect(
+            x0=future_idx[0], x1=future_idx[-1], fillcolor="#DBEAFE", opacity=0.4, line_width=0,
+            annotation_text="Next 24 h", annotation_position="top left",
+            annotation_font=dict(color="#1E3A8A", size=12),
+        )
+        st.plotly_chart(style_fig(fig2, "Last 48 h and next 24 h forecast", height=440), use_container_width=True)
+        st.markdown(
+            '<div class="notice">Forecast is demonstrative and has not been validated against real campus measurements. '
+            'Holdout metrics describe the currently loaded dataset and do not establish real-world campus accuracy.</div>',
+            unsafe_allow_html=True,
+        )
+    except ValueError as exc:
+        st.warning(f"Forecast unavailable: {exc}. Load data with sufficient timestamp coverage.")
 
 with tab3:
     section("Anomaly Detection", "Isolation Forest on consumption, hour, weekday and building")
