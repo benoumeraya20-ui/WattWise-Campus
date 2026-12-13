@@ -8,7 +8,8 @@ AI-powered energy monitoring and optimization platform for university buildings.
 - 24-hour energy forecasting using Random Forest with calendar feature engineering
 - Chronological holdout evaluation with MAE, RMSE, and R² metrics
 - Downloadable 24-hour forecast and anomaly reports
-- Anomaly detection using Isolation Forest
+- Context-aware anomaly detection (per-building, per-hour baselines) with severity and explanations
+- Rolling-origin model comparison: Seasonal Naive, Random Forest and XGBoost with lag features
 - Evidence-based recommendations driven by occupancy patterns, off-hours load, and detected anomalies
 - Configurable energy cost estimates by building and occupancy state using a user-entered DZD/kWh tariff
 - Downloadable estimated cost report with explicit billing limitations

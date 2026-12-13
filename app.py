@@ -4,12 +4,13 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from PIL import Image, ImageDraw
-from sklearn.ensemble import IsolationForest
 
 from src.data.ingestion import load_energy_file
 from src.analytics.recommendations import generate_recommendations
 from src.analytics.energy_cost import estimate_energy_cost
 from src.data.quality import analyze_data_quality
+from src.models.anomaly import detect_anomalies
+from src.models.benchmark import rolling_origin_benchmark
 from src.models.forecasting import build_future_features, evaluate_forecaster, train_forecaster
 
 
@@ -245,9 +246,10 @@ with st.sidebar:
     period = st.date_input("Period", (d_min, d_max), min_value=d_min, max_value=d_max)
     tariff = st.number_input("Electricity tariff (DZD/kWh)", min_value=0.0, value=5.0, step=0.5, help="Enter the tariff applicable to your institution. This is an estimate, not an official bill.")
     sensitivity = st.slider(
-        "Anomaly sensitivity", 0.5, 5.0, 1.5, 0.5, format="%.1f%%",
-        help="Expected share of unusual hourly readings.",
+        "Anomaly sensitivity", 0.5, 3.0, 1.5, 0.5,
+        help="Higher values flag smaller deviations from each building's own usual pattern.",
     )
+    anomaly_threshold = max(2.5, 5.5 - sensitivity)
     st.write("")
     st.download_button(
         "Download synthetic demo dataset",
@@ -460,6 +462,24 @@ with tab2:
         )
         st.plotly_chart(style_fig(fig2, "Last 48 h and next 24 h forecast", height=440), use_container_width=True)
         st.download_button("Download 24-hour forecast (CSV)", data=fc[["timestamp", "building", "predicted"]].to_csv(index=False).encode("utf-8"), file_name="wattwise_24h_forecast.csv", mime="text/csv", use_container_width=True)
+        section("Model comparison", "Rolling-origin validation with lag features (day-ahead, no future information)")
+
+        @st.cache_data(show_spinner=False)
+        def run_benchmark(frame):
+            return rolling_origin_benchmark(frame, folds=4, horizon_hours=24 * 7)
+
+        if st.button("Run model comparison (about 30 seconds)"):
+            try:
+                with st.spinner("Training and validating models on 4 consecutive test weeks..."):
+                    bench = run_benchmark(df)
+                summary = bench["summary"].rename(columns={"model": "Model", "MAE": "MAE (kWh)", "RMSE": "RMSE (kWh)", "MAPE": "MAPE (%)"})
+                st.dataframe(summary.round(2), use_container_width=True, hide_index=True)
+                st.success(f"Lowest MAE on this dataset: {bench['best_model']}. Seasonal Naive is the baseline a model must beat.")
+                for item in bench["skipped"]:
+                    st.info(f"Skipped: {item}")
+                st.caption("Mean over 4 consecutive one-week test windows, each trained only on earlier data. Results describe this dataset only.")
+            except ValueError as exc:
+                st.warning(f"Comparison unavailable: {exc}")
         st.markdown(
             '<div class="notice">Forecast is demonstrative and has not been validated against real campus measurements. '
             'Holdout metrics describe the currently loaded dataset and do not establish real-world campus accuracy.</div>',
@@ -469,18 +489,14 @@ with tab2:
         st.warning(f"Forecast unavailable: {exc}. Load data with sufficient timestamp coverage.")
 
 with tab3:
-    section("Anomaly Detection", "Isolation Forest on consumption, hour, weekday and building")
+    section("Anomaly Detection", "Each reading is compared with its own building, hour and weekday/weekend pattern")
     ad = data.copy()
-    ad["hour"] = ad.timestamp.dt.hour
-    ad["day"] = ad.timestamp.dt.day_of_week
-    ad["building_code"] = ad.building.map({b: i for i, b in enumerate(sorted(df.building.unique()))})
-    det = IsolationForest(contamination=sensitivity / 100, random_state=42)
-    ad["result"] = det.fit_predict(ad[["consumption", "hour", "day", "building_code"]])
-    anomalies = ad[ad.result == -1]
+    detected = detect_anomalies(ad, threshold=anomaly_threshold)
+    anomalies = detected
 
     a1, a2, a3 = st.columns(3)
     a1.metric("Detected unusual events", len(anomalies))
-    a2.metric("Worst reading", f"{anomalies.consumption.max():.1f} kWh" if len(anomalies) else "n/a")
+    a2.metric("High severity", int((anomalies.severity == "high").sum()) if len(anomalies) else 0)
     a3.metric("Share of readings", f"{len(anomalies) / len(ad) * 100:.1f}%")
     st.write("")
 
@@ -494,19 +510,22 @@ with tab3:
     ))
     st.plotly_chart(style_fig(fig3, "Hourly consumption with detected anomalies", height=420), use_container_width=True)
 
-    section("Top 15 unusual readings")
-    table = anomalies[["timestamp", "building", "consumption"]].sort_values("consumption", ascending=False).head(15)
+    section("Most unusual readings")
+    table = anomalies.head(15)[["timestamp", "building", "consumption", "expected", "severity", "explanation", "suggested_check"]]
     st.dataframe(
         table, use_container_width=True, hide_index=True,
         column_config={
             "timestamp": st.column_config.DatetimeColumn("Time", format="DD MMM YYYY, HH:mm"),
             "building": "Building",
-            "consumption": st.column_config.ProgressColumn(
-                "Consumption (kWh)", format="%.1f", min_value=0, max_value=float(max(df.consumption.max(), 1))
-            ),
+            "consumption": st.column_config.NumberColumn("Actual (kWh)", format="%.1f"),
+            "expected": st.column_config.NumberColumn("Expected (kWh)", format="%.1f"),
+            "severity": "Severity",
+            "explanation": "Why it was flagged",
+            "suggested_check": "Suggested check",
         },
     )
-    st.download_button("Download anomaly report (CSV)", data=table.to_csv(index=False).encode("utf-8"), file_name="wattwise_anomaly_report.csv", mime="text/csv", use_container_width=True)
+    st.caption("A flagged reading is unusual, not necessarily a fault. Detection is retrospective and uses data on both sides of each reading.")
+    st.download_button("Download anomaly report (CSV)", data=anomalies.to_csv(index=False).encode("utf-8"), file_name="wattwise_anomaly_report.csv", mime="text/csv", use_container_width=True)
 
 with tab4:
     section("Smart Energy Recommendations", "Evidence-based actions from the current data selection")
